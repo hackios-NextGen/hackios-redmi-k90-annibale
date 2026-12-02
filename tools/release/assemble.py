@@ -128,9 +128,10 @@ def firmware(args, recipes, work):
         run([sys.executable, K / "tools" / tool, "extract", images[source], out], stdout=subprocess.DEVNULL)
         for r in recipes:
             if r["kind"] == "firmware" and r["source"] == source:
-                path = out / r["name"]
+                board = source == "modem" and args.wifi_board and r["name"].startswith("bd_")
+                path = out / (args.wifi_board if board else r["name"])
                 if not path.is_file():
-                    raise SystemExit(f"{images[source]} has no {r['name']}: is it this phone's {source}_a partition?")
+                    raise SystemExit(f"{images[source]} has no {path.name}: is it this phone's {source}_a partition?")
                 files[r["name"]] = path.read_bytes()
     for r in recipes:
         if r["kind"] == "firmware" and r["source"] == "zap":
@@ -226,6 +227,10 @@ def check_wifi_mac_input(manifest, path):
 
 def build(args):
     manifest, recipes = load_release()
+    if args.no_camera:
+        camera = {r["path"] for r in recipes if r["kind"] == "firmware" and r["source"].startswith("camera")}
+        recipes = [r for r in recipes if r["path"] not in camera]
+        manifest["root"]["entries"] = [e for e in manifest["root"]["entries"] if e[0] not in camera]
     check_wifi_mac_input(manifest, args.wifi_mac_file)
     seven = seven_zip()
     for name in DMGS:
@@ -274,7 +279,7 @@ def build(args):
              f"{manifest['volume']}={staging}"], stdout=subprocess.DEVNULL)
 
         expected = manifest["expected"]
-        same_fw = all(localfiles.sha256(fw[n]) == h for n, h in expected["firmware_sha256"].items())
+        same_fw = all(n in fw and localfiles.sha256(fw[n]) == h for n, h in expected["firmware_sha256"].items())
         if same_fw and tree_sha != expected["tree_sha256"]:
             raise SystemExit("the firmware is the release's, but the root image's files differ from the release's")
         root_sha = digest(root_image)
@@ -296,7 +301,7 @@ def build(args):
     say(f"{root_image}: {root_image.stat().st_size} bytes, SHA-256 {root_sha}")
     say(f"{boot}: {boot.stat().st_size} bytes, SHA-256 {digest(boot)}")
     if not same_fw:
-        changed = [n for n, h in expected["firmware_sha256"].items() if localfiles.sha256(fw[n]) != h]
+        changed = [n for n, h in expected["firmware_sha256"].items() if n not in fw or localfiles.sha256(fw[n]) != h]
         say(f"the phone's firmware differs from the tested version in {', '.join(changed)}")
     elif root_sha != expected["root_sha256"]:
         say(f"the root tree matches the release; this Python's zlib is {zlib.ZLIB_RUNTIME_VERSION}, "
@@ -323,9 +328,13 @@ def main():
     p.add_argument("--modem", type=Path, required=True)
     p.add_argument("--bluetooth", type=Path, required=True)
     p.add_argument("--zap", type=Path, required=True)
+    p.add_argument("--wifi-board", help="board data file in the modem image to install as the release's "
+                                        "Wi-Fi board file, e.g. bd_p12x.elf on the REDMI K100 (warsaw)")
     p.add_argument("--iris", type=Path, help="the phone's signed vpu35_4v.mbn, required by releases with Iris")
     p.add_argument("--camera", type=Path, help="directory with the phone's camera sensor modules and tuning "
                                                 "files, required by releases with the camera")
+    p.add_argument("--no-camera", action="store_true", help="leave the camera tables out of the root image "
+                                                            "(phones whose sensor modules are not verified)")
     p.add_argument("-o", "--output", type=Path, default=Path("out"))
     args = ap.parse_args()
     if sys.version_info < (3, 10):

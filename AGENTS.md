@@ -1,6 +1,6 @@
 # AGENTS.md — hackios-redmi-k90-annibale 工作区约定
 
-HackiOS（XNU + 未修改的 iOS 用户态，当前为 iOS 26.6.2）移植到 REDMI K90（SM8750，代号 `annibale`）的顶层工作区。代码在两个 submodule（`hackios-xnu-kernel/`、`hackios-xnu-userland/`，工作分支均为 `k90-port`），本仓库只放文档、脚本、配置。背景速览见 [README.md](README.md)，文档入口见 [docs/README.md](docs/README.md)，未完成事项与候选方向见[待办目录](docs/backlog/README.md)。
+HackiOS（XNU + 未修改的 iOS 用户态，当前为 iOS 26.6.2）移植到 REDMI K90（SM8750，代号 `annibale`）的顶层工作区。代码在两个 submodule（`hackios-xnu-kernel/`、`hackios-xnu-userland/`，上游工作分支均为 `k90-port`，本 `k100` 分支的内核子模块改指 GzSakura1338 fork 的 `k100` 分支），本仓库只放文档、脚本、配置。背景速览见 [README.md](README.md)，文档入口见 [docs/README.md](docs/README.md)，未完成事项与候选方向见[待办目录](docs/backlog/README.md)。
 
 > **严厉禁令**：全工作区禁用内置 `grep` 工具，禁止在 shell 中执行目录级递归 `grep`，严禁对 `out/` 等大目录做任何递归内容检索；违规会直接耗尽主机内存并引发系统大面积查杀进程，细则见 [§8](#8-检索与大目录访问禁令必须遵守)。
 
@@ -131,3 +131,15 @@ Refs: P8
 - **唯一允许的检索与列举方式**：查已跟踪源码或文档只用 `git grep`（在目标仓库内指定具体子目录与字面关键词，例如 `git -C hackios-xnu-kernel grep -n '<关键词>' -- xnu/files/iokit/Kernel/`）或先用 `git ls-files` 取文件清单；查 `out/` 等未跟踪目录只用 `ls` 或 `find <已知子目录> -maxdepth 2` 按路径列举，禁止不限深度扫描。
 - **单文件读取与大文件边界**：检索日志或文本必须点名具体文件路径，先确认单文件体积，再用 `rg -F --max-count`、Python 流式按行读取或 `sed`／`head`／`tail` 提取；对超过 50 MB 的二进制或镜像文件只用 `strings` 管道或流式 `bytes.find`，严禁把整文件读入内存。
 - **子代理强制继承**：主 Agent 派发任何子代理或并行任务时，必须在任务说明中明确附带本节禁令，禁止子代理自行调用内置 `grep` 或递归扫描上述目录。
+
+## 9. 性能排查与真机迭代效率（必须遵守）
+
+2026-12-02 在 REDMI K100（`warsaw`）上排查卡顿时，先后试了 DDR 投票、CPU 定频、关逐行哈希等五个方向，每次都要改代码、编译、重启并请用户手动滑屏，耗时数小时；最后靠分段计时一次定位到灵动岛遮罩在写合并显存上的读回。以下规则据此确立。
+
+- **先分段计时，再提假设。** 帧率或卡顿问题先拿每帧各阶段的耗时（`touch_lat=1` 的 `tl: v`／`tl: l` 时间戳，需要更细时在诊断分支加计时），确认时间花在哪一段再改；不凭推测连续换参数或改代码，一轮只验证一个假设。K100 用的分段计时与内存测速代码保留在内核 fork 的 `k100-diag` 分支（`fb_prof`、`fb_memtest`）。
+- **写合并显存只写不读。** `fBase`、flip A／B 缓冲以及 `ml_io_map_wcomb()` 映射的内存，CPU 读回是不经缓存的 DRAM 访问；逐像素读改写（如 `fb_island_row()`）必须在缓存内存的临时行里做，再整段写出。K100 上在 `fBase` 上直接做灵动岛遮罩每帧多花约 15 ms，修复见内核提交 `display: dim the island in a cached row on the DPU-scaled path`。
+- **测量交给自动化，不让用户手动操作。** 用 `fastboot -s xnuloader oem sh` 让 `annsh` 运行 `/annibale/bin/anntouch`（如 `swipe .85 .5 .15 .5 250`）合成固定手势，再用 `oem log`＋`get_staged` 解析 `MiniIOMobileFramebuffer: N frames in ... us each in the driver` 统计；`annsh` 的输出是日志里的 `annsh N|` 行。
+- **没有 Mac 时走快速迭代链路。** 内核用 GitHub Actions macOS 运行器构建，缓存 `xnu-src`、`xnu-deps/26`、`xnu-deps/build/ath12k`，只改驱动文件时约 4 分钟；测试载荷在本机用 `xnuloader/mkpayload.py` 生成，经 loader 从内存运行，不动 `boot_a`，验证通过后再封装刷写。
+- **换载荷前先 `reboot` 回 `idle`。** 从 `oem stop` 之后的 `returned` 状态直接 `stage`＋`oem run` 会让 loader 报 `UEFI EXCEPTION`（K100 实测 `esr=96000010`），按第 5 节回到 `idle` 再上传。
+- **主机侧常见陷阱。** Android 的 `sh`（mksh）只有 32 位整数运算，超过 2 GiB 的字节数或块数在主机算好再传；Windows 的 Git Bash 会改写 `oem sh` 参数里以 `/` 开头的路径，需设 `MSYS2_ARG_CONV_EXCL='*'`；同一块外置盘上不要并行读写多个 GB 级文件。
+- **K100 切回 iOS。** K100 的 Android 17 上 `bootctl set-active-boot-slot` 连不上 boot control HAL，切槽改用 LK fastboot 的 `set_active`。
