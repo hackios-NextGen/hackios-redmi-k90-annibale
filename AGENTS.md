@@ -1,6 +1,6 @@
 # AGENTS.md — hackios-redmi-k90-annibale 工作区约定
 
-HackiOS（XNU + 未修改的 iOS 用户态，当前为 iOS 26.6.2）移植到 REDMI K90（SM8750，代号 `annibale`）的顶层工作区。代码在两个 submodule（`hackios-xnu-kernel/`、`hackios-xnu-userland/`，上游工作分支均为 `k90-port`，本 `k100` 分支的内核子模块改指 GzSakura1338 fork 的 `k100` 分支），本仓库只放文档、脚本、配置。背景速览见 [README.md](README.md)，文档入口见 [docs/README.md](docs/README.md)，未完成事项与候选方向见[待办目录](docs/backlog/README.md)。
+HackiOS（XNU + 未修改的 iOS 用户态，当前为 iOS 26.6.2）移植到 REDMI K90（SM8750，代号 `annibale`）的顶层工作区。代码在两个 submodule（`hackios-xnu-kernel/`、`hackios-xnu-userland/`，上游工作分支均为 `k90-port`，本 `k100` 分支的内核子模块改指 hackios-NextGen 组织里 fork 的 `k100` 分支），本仓库只放文档、脚本、配置。背景速览见 [README.md](README.md)，文档入口见 [docs/README.md](docs/README.md)，未完成事项与候选方向见[待办目录](docs/backlog/README.md)。
 
 > **严厉禁令**：全工作区禁用内置 `grep` 工具，禁止在 shell 中执行目录级递归 `grep`，严禁对 `out/` 等大目录做任何递归内容检索；违规会直接耗尽主机内存并引发系统大面积查杀进程，细则见 [§8](#8-检索与大目录访问禁令必须遵守)。
 

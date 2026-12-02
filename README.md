@@ -68,7 +68,7 @@ K100 的 UEFI 平台包和引导外壳镜像还没公开，目前无法只靠本
 | 仓库 | 内容 | 分支 |
 |---|---|---|
 | [hackios-NextGen/hackios-redmi-k90-annibale](https://github.com/hackios-NextGen/hackios-redmi-k90-annibale) | 本仓库：文档、脚本，以及子模块的版本 | `k100` |
-| [GzSakura1338/hackios-xnu-kernel](https://github.com/GzSakura1338/hackios-xnu-kernel) | XNU、loader、Metal 驱动（含 K100 改动） | `k100` |
+| [hackios-NextGen/hackios-xnu-kernel](https://github.com/hackios-NextGen/hackios-xnu-kernel) | XNU、loader、Metal 驱动（含 K100 改动） | `k100` |
 | [iola1999/hackios-xnu-userland](https://github.com/iola1999/hackios-xnu-userland) | 用户态适配、镜像与图形工具 | `k90-port` |
 | [iola1999/TrollStore](https://github.com/iola1999/TrollStore) | TrollStore 应用安装器（iOS 26 / K90 移植分支） | `k90-port` |
 | [iola1999/hackios-mu-silicium](https://github.com/iola1999/hackios-mu-silicium) | loader 镜像里的 UEFI（K100 的 `warsawPkg` 尚未公开） | `k90-port` |
