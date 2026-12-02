@@ -142,4 +142,4 @@ Refs: P8
 - **没有 Mac 时走快速迭代链路。** 内核用 GitHub Actions macOS 运行器构建，缓存 `xnu-src`、`xnu-deps/26`、`xnu-deps/build/ath12k`，只改驱动文件时约 4 分钟；测试载荷在本机用 `xnuloader/mkpayload.py` 生成，经 loader 从内存运行，不动 `boot_a`，验证通过后再封装刷写。
 - **换载荷前先 `reboot` 回 `idle`。** 从 `oem stop` 之后的 `returned` 状态直接 `stage`＋`oem run` 会让 loader 报 `UEFI EXCEPTION`（K100 实测 `esr=96000010`），按第 5 节回到 `idle` 再上传。
 - **主机侧常见陷阱。** Android 的 `sh`（mksh）只有 32 位整数运算，超过 2 GiB 的字节数或块数在主机算好再传；Windows 的 Git Bash 会改写 `oem sh` 参数里以 `/` 开头的路径，需设 `MSYS2_ARG_CONV_EXCL='*'`；同一块外置盘上不要并行读写多个 GB 级文件。
-- **K100 切回 iOS。** K100 的 Android 17 上 `bootctl set-active-boot-slot` 连不上 boot control HAL，切槽改用 LK fastboot 的 `set_active`。
+- **K100 切回 iOS。** K100 的 Android 17 没有 `/system/bin/bootctl`，SukiSU 自带的 `bootctl` 走 HIDL 1.0 连不上 HAL；切槽用 `su -c 'service call android.hardware.boot.IBootControl/default 9 i32 0'`（AIDL `setActiveBootSlot`，事务码核对见 [K100 开机菜单模块](tools/k100-bootmenu/README.md#2-做法)），或在 LK 用 `fastboot set_active a`。

@@ -1,0 +1,6 @@
+id=k100_bootmenu
+name=K100 开机菜单
+version=1.0
+versionCode=1
+author=GzSakura1338
+description=Android 启动完成后把默认启动改回开机菜单（boot_a），下次开机或重启先显示 iOS / Android 选择菜单。日志在模块目录 last.log。

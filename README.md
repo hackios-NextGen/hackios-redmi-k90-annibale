@@ -10,7 +10,7 @@ K100 与 K90 是同一代主板平台：保留内存布局、触摸、电池与�
 
 | 方面 | K100 状态 |
 |---|---|
-| 启动与双系统 | 开机菜单可选 iOS 26、Android 和 Fastboot 诊断，音量键选择、电源键确认，倒计时结束默认进入 iOS；loader 在 `a` 槽，Android 在 `b` 槽 |
+| 启动与双系统 | 开机菜单可选 iOS 26、Android 和 Fastboot 诊断，音量键选择、电源键确认，倒计时结束默认进入 iOS；loader 在 `a` 槽，Android 在 `b` 槽。装上 [K100 开机菜单模块](tools/k100-bootmenu/README.md) 后，从 Android 关机或重启也会回到菜单 |
 | 桌面 | 简体中文锁屏与主屏正常，灵动岛常驻药丸位置正确；其余系统应用沿用上游状态，未在 K100 上逐项复测 |
 | 图形与显示 | iOS 画面 `1206×2622` 由 DPU 硬件缩放放大到面板的 `1280×2772`，`120 Hz`；自动滑屏测试中显示驱动每帧耗时约 2.3 ms，帧间隔中位数 9 ms |
 | 触摸与按键 | 触摸、电源键、音量键可用 |
@@ -30,6 +30,7 @@ K100 与 K90 是同一代主板平台：保留内存布局、触摸、电池与�
 | 灵动岛遮罩改在缓存内存的临时行上处理 | 内核 fork `b42be73` |
 | GitHub Actions 在 macOS 运行器上编译内核，并先跑帧缓冲宿主测试 | 内核 fork `.github/workflows/kernel.yml` |
 | 合成脚本新增 `--wifi-board`（指定 Wi-Fi 板级文件）和 `--no-camera` | 本仓库 `tools/release/assemble.py` |
+| Android 侧模块：Android 启动后把活动槽位改回开机菜单，不接电脑也能回 iOS | 本仓库 [tools/k100-bootmenu](tools/k100-bootmenu/README.md) |
 | 性能排查与真机迭代规则 | [AGENTS.md 第 9 节](AGENTS.md#9-性能排查与真机迭代效率必须遵守) |
 
 K100 屏幕比 iOS 画面大，而上游的 DPU 缩放只支持缩小，最初只能靠 CPU 软件放大，画面明显卡顿。DPU 支持放大后每帧仍要约 16 ms，原因是灵动岛遮罩直接在写合并映射的显存上逐像素读改写。这类内存 CPU 写入很快，读回却不经缓存，每帧约 4.7 万次读取。遮罩改在缓存内存里处理后，每帧耗时降到约 2.3 ms。
@@ -43,10 +44,14 @@ K100 的 UEFI 平台包和引导外壳镜像还没公开，目前无法只靠本
 - 合成：`assemble.py` 加上 `--wifi-board bd_p12x.elf --no-camera`，启动参数在上游基础上加 `fb_dpu_scale=1`。
 - 引导外壳：用 `warsawPkg` 编译的 UEFI 与 loader，构建方法同 [annibale UEFI 与 loader 镜像构建](docs/analysis/annibale-uefi-build.md)。
 
+- Android 侧：安装 [K100 开机菜单模块](tools/k100-bootmenu/README.md)（KernelSU／SukiSU／Magisk 均可）。
+
 切换系统的方法：
 
-- 从 iOS 切到 Android：重启后在倒计时内选「Android」，按电源键确认。
-- 从 Android 切回 iOS：K100 的 Android 17 上 `bootctl` 无法切换槽位，需要用 `adb reboot bootloader` 进入 fastboot，再执行 `fastboot set_active a` 和 `fastboot reboot`。
+- 每次开机先显示菜单，什么都不按，倒计时结束进入 iOS。
+- 进 Android：菜单出现后按音量下键选中「Android」，再按电源键确认。
+- 从 Android 回 iOS：直接重启或关机再开机，模块已把下次启动改回菜单。
+- 没装模块时，Android 里的 `bootctl` 无法切换 K100 的槽位，只能接电脑执行 `adb reboot bootloader`、`fastboot set_active a` 和 `fastboot reboot`。
 
 ## 4. 开发
 
